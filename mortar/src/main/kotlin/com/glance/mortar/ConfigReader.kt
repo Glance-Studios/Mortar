@@ -125,7 +125,9 @@ class ConfigReader internal constructor(
     fun strings(key: String): List<String> {
         asked += key
         val raw = node.list(key) ?: run {
-            if (node.has(key)) fail("'$key' should be a list")
+            // A key written with nothing under it is null in YAML, not a broken list. Treating that
+            // as an error would make emptying a list by hand a config error.
+            if (node.has(key) && node.raw(key) != null) fail("'$key' should be a list")
             return emptyList()
         }
         return raw.mapNotNull { it?.toString() }
@@ -189,7 +191,9 @@ class ConfigReader internal constructor(
     fun <T> objects(key: String, noun: String, element: ConfigReader.(index: Int) -> T): List<T> {
         asked += key
         val raw = node.list(key) ?: run {
-            if (node.has(key)) fail("'$key' should be a list")
+            // As above: `commands:` with nothing under it is an empty list, which is exactly what
+            // deleting the last entry leaves behind.
+            if (node.has(key) && node.raw(key) != null) fail("'$key' should be a list")
             return emptyList()
         }
         return raw.mapIndexedNotNull { index, item ->

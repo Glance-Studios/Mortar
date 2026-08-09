@@ -179,6 +179,22 @@ class ConfigReaderTest {
     }
 
     @Test
+    fun `a key with nothing under it is an empty list, not an error`() {
+        val problems = mutableListOf<String>()
+        val result = yaml(
+            """
+            sound: a
+            layers:
+            """
+        ).read("motif 'meadow'", problems) {
+            string("sound") to objects("layers", noun = "layer") { string("sound") }
+        }
+
+        assertEquals("a" to emptyList<String>(), result)
+        assertEquals(emptyList<String>(), problems)
+    }
+
+    @Test
     fun `a typo inside a list element names the element`() {
         val problems = mutableListOf<String>()
         yaml(
