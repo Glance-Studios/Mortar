@@ -36,6 +36,27 @@ publishing {
     publications {
         create<MavenPublication>("maven") {
             from(components["java"])
+
+            // Spelled out rather than left to default to the project name, since this is what a
+            // consumer sees in their dependency tree and in any tooling that reads the POM.
+            pom {
+                name.set("Mortar")
+                description.set(
+                    "Config reading for Paper plugins that reports problems instead of throwing"
+                )
+                url.set("https://github.com/Glance-Studios/Mortar")
+                developers {
+                    developer {
+                        id.set("glance")
+                        name.set("Glance Studios")
+                    }
+                }
+                scm {
+                    url.set("https://github.com/Glance-Studios/Mortar")
+                    connection.set("scm:git:https://github.com/Glance-Studios/Mortar.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/Glance-Studios/Mortar.git")
+                }
+            }
         }
     }
     repositories {
