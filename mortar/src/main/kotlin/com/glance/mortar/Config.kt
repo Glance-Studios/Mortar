@@ -5,13 +5,8 @@ import org.bukkit.configuration.ConfigurationSection
 /**
  * Whatever loaded, and everything worth telling the operator about.
  *
- * Both halves always come back. A load that produced problems still produced a value, and a load
- * that produced nothing still owes an explanation - so there is no success/failure branch here,
- * only a value and a list that is usually empty.
- *
- * The list is human-readable lines, already ordered for logging. Deliberately not a structured type:
- * these are written to be read by whoever is fixing the file, and every consumer of them - the log,
- * `/x problems`, the join notice - wants the sentence, not its parts.
+ * Both halves always come back. [problems] is human-readable lines, ordered for logging and usually
+ * empty.
  */
 data class Loaded<T>(val value: T, val problems: List<String>) {
 
@@ -49,22 +44,10 @@ private fun <T : Any> ConfigNode.read(
 }
 
 /**
- * Read every child of this section as one entry, keyed by its own name.
+ * Read every child of this section as one entry, keyed by its own name - the shape every one of
+ * these plugins has. Entries are independent, so one that fails is dropped with its reason recorded.
  *
- * This is the shape every one of these plugins has: a file of named things, where the name is the
- * id and the value is the definition.
- *
- * ```yaml
- * motifs:
- *   meadow: { ... }
- *   cave:   { ... }
- * ```
- *
- * Entries are independent. One that fails is dropped with its reason recorded and the rest load
- * normally - the "lenient per entry" half of the contract, in the one place that can enforce it
- * rather than at every call site that remembers to.
- *
- * @param noun singular, for messages - `motif` gives `motif 'meadow': ...`
+ * @param noun singular, for messages: `motif` gives `motif 'meadow': ...`
  */
 fun <T : Any> ConfigurationSection.readEach(
     noun: String,

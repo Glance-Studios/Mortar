@@ -3,21 +3,9 @@ package com.glance.mortar
 /**
  * Sets and removes single values in a YAML file without reformatting it.
  *
- * A round-trip through a config object is the obvious approach and is the wrong one: these files are
- * hand-authored and heavily commented, and loading one then saving it back reformats the file and
- * drops every comment explaining it. An in-game command that tunes one sound should not quietly
- * strip a file bare.
- *
- * So this is a text transform over lines rather than a parse. It locates a key by walking
- * indentation, rewrites just the value, keeps the leading whitespace and any trailing comment, and
- * creates the block when the key is not there yet.
- *
- * Kept pure and tested for a specific reason: the failure mode of getting it wrong is a corrupted
- * config, which is worth a unit test rather than a hope.
- *
- * ⚠️ Deliberately narrow. It edits **scalar values at a known path**. It does not understand lists,
- * anchors, multi-line strings or flow mappings, and it does not try - every uncertainty returns null
- * rather than guessing, because a refusal costs a copy-paste and a bad guess costs the file.
+ * A text transform over lines rather than a parse, so comments, alignment and indent width survive.
+ * Handles scalars at a known path only, and returns null rather than guessing when it cannot locate
+ * one - a refusal costs a copy-paste, a bad guess costs the file.
  */
 object YamlEdit {
 
@@ -105,10 +93,8 @@ object YamlEdit {
     }
 
     /**
-     * The indent this block's children sit at.
-     *
-     * Read off the file rather than assumed, so a file written with four spaces stays written with
-     * four. Falls back to two past the parent when the block is empty.
+     * The indent this block's children sit at, read off the file so a four-space file stays
+     * four-space. Falls back to two past the parent when the block is empty.
      */
     private fun childIndent(lines: List<String>, from: Int, to: Int, parentIndent: Int): Int {
         for (i in from until minOf(to, lines.size)) {

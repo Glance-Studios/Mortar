@@ -9,19 +9,10 @@ import net.kyori.adventure.text.format.TextDecoration
 /**
  * Renders one config warning for chat.
  *
- * Warnings are plain strings, because they come from the config parser, the placement store and the
- * runtime checks alike and none of those should have to know about Adventure. That leaves the
- * clickable part to be recovered here rather than carried through - hence the convention below.
+ * Any suggested command must come last: everything from it to the end becomes the clickable region.
+ * Built with [Component.text] rather than MiniMessage, since warnings quote user-authored ids.
  *
- * ⚠️ **Put any suggested command last.** Everything from the command to the end of the message
- * becomes the clickable region, so a message that continues after it would swallow the rest into
- * the link.
- *
- * Built with [Component.text] rather than MiniMessage on purpose: warnings quote user-authored ids
- * and file content, and a stray `<` in one of those would otherwise be parsed as a tag.
- *
- * @param commandRoots the plugin's command words, so a suggested command is recognised and made
- *   clickable - `Problems("ambience", "sfx", "motif")`
+ * @param commandRoots the plugin's command words, so a suggested command is made clickable
  */
 class Problems(vararg commandRoots: String) {
 
@@ -31,11 +22,8 @@ class Problems(vararg commandRoots: String) {
     )
 
     /**
-     * One warning, with its subject pulled out and its command made clickable.
-     *
-     * Every warning from the reader is shaped `motif 'x': what is wrong`, and run together in one
-     * grey line the name is the hardest part to find - which is the part you need to go and fix.
-     * Splitting on the colon puts it in white, ahead of the explanation.
+     * One warning, with its subject pulled out and its command made clickable. Warnings are shaped
+     * `motif 'x': what is wrong`, and the name is the part you need to go and fix.
      */
     fun line(raw: String): Component {
         val match = command.find(raw)

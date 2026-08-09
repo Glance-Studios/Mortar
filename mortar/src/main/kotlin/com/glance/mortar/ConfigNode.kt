@@ -3,23 +3,12 @@ package com.glance.mortar
 import org.bukkit.configuration.ConfigurationSection
 
 /**
- * One addressable chunk of config, whatever it actually came from.
+ * One addressable chunk of config, whatever it came from.
  *
- * This exists because Bukkit hands the same YAML back in two different shapes and there is no
- * warning about which you will get. A nested mapping reached through `getConfigurationSection` is a
- * [ConfigurationSection]; the *same* mapping reached as an element of `getMapList` is a bare
- * `Map<*, *>` with no Bukkit behaviour on it at all.
- *
- * Motif hits this inside a single file: motifs are sections, their layers are maps, and
- * `MotifConfig` ends up with two parallel parse functions that differ only in how they poke at the
- * data. Both are reading YAML mappings. Only the accessor changed.
- *
- * So the reader works against this instead, and neither the caller nor [ConfigReader] has to know
- * which shape arrived.
- *
- * Deliberately dumb: it answers what is present and hands back raw values. Every judgement about
- * whether a value is the right *type* belongs in [ConfigReader], because that is where the problem
- * list lives and a type mismatch is something an admin needs told about, not something to swallow.
+ * Bukkit hands back a nested mapping as a [ConfigurationSection] through `getConfigurationSection`
+ * but as a bare `Map` through `getMapList`. This hides the difference so [ConfigReader] has one
+ * shape to read. Deliberately dumb: judgements about types belong in the reader, where the problem
+ * list is.
  */
 sealed interface ConfigNode {
 
@@ -43,12 +32,7 @@ sealed interface ConfigNode {
 
         fun of(map: Map<*, *>): ConfigNode = MapNode(map)
 
-        /**
-         * Wrap a value pulled out of a list, when it turns out to be a mapping.
-         *
-         * Returns null for anything else, which is how the reader tells `- {sound: x}` from a bare
-         * `- x` without having to match on types at the call site.
-         */
+        /** Wrap a list element when it turns out to be a mapping, else null. */
         fun ofAny(value: Any?): ConfigNode? = when (value) {
             is ConfigurationSection -> SectionNode(value)
             is Map<*, *> -> MapNode(value)
@@ -71,10 +55,8 @@ private class SectionNode(private val section: ConfigurationSection) : ConfigNod
 }
 
 /**
- * A mapping that arrived without Bukkit's wrapper - typically an element of `getMapList`.
- *
- * Keys are stringified because YAML will happily give you `1:` as an Integer key, and a config
- * reader that answered "no such key" for `"1"` would be technically right and useless.
+ * A mapping without Bukkit's wrapper, typically an element of `getMapList`. Keys are stringified
+ * because YAML will give `1:` as an Integer.
  */
 private class MapNode(private val map: Map<*, *>) : ConfigNode {
 

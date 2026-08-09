@@ -7,29 +7,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Reads one mapping, collecting problems instead of throwing them.
  *
- * The shape this exists to support is the one Motif, Parcel and Cairn each arrived at separately:
- * **lenient per entry, strict within one.** A file of thirteen motifs with one bad entry should load
- * twelve motifs and one clear sentence about the thirteenth - not zero motifs and a stack trace, and
- * not thirteen motifs one of which silently does nothing.
- *
- * That gives two severities, and choosing between them is the only real decision at a call site:
- *
- * - [warn] - something is off, but there is a defensible value to carry on with. Recorded, parsing
- *   continues, the entry still loads.
- * - [fail] - this entry cannot be built. Recorded, parsing of *this entry* stops, siblings are
- *   unaffected.
- *
- * ### Unknown keys come for free
- *
- * Every accessor records the key it looked at, so by the end of a block the reader knows exactly
- * which keys were meaningful. Anything left over is a typo, and it can say so with a suggestion.
- *
- * This is the part worth having a library for. Motif and Cairn both maintain a hand-written set of
- * valid keys next to the parse code, and nothing keeps the two in step - add a field, forget the
- * set, and the typo check quietly stops covering it. Here the set *is* the parse code.
- *
- * ⚠️ The one caveat: a key read conditionally (only when some other key is set) looks unknown on the
- * runs where it is not read. Declare those with [accept].
+ * Two severities: [warn] records a problem and carries on, [fail] abandons this entry and leaves its
+ * siblings alone. Every accessor records the key it read, so anything left over is reported as a typo.
  */
 class ConfigReader internal constructor(
     private val node: ConfigNode,
@@ -53,12 +32,7 @@ class ConfigReader internal constructor(
         throw Abort()
     }
 
-    /**
-     * Declare keys as recognised without reading them.
-     *
-     * For keys read conditionally, and for keys deliberately tolerated - a removed option you want
-     * to ignore quietly rather than flag on every load.
-     */
+    /** Declare keys as recognised without reading them, for ones read conditionally. */
     fun accept(vararg keys: String) {
         asked += keys
     }
@@ -104,11 +78,7 @@ class ConfigReader internal constructor(
     fun bool(key: String, or: Boolean): Boolean = boolOrNull(key) ?: or
 
     /**
-     * A span of time, written the way an admin would write it: `30s`, `3m`, `1h30m`, `500ms`.
-     *
-     * A bare number is seconds. Spelling the unit out is not required, but a config that says `3`
-     * where it means three minutes is a bug report waiting to happen, so the unit is worth
-     * encouraging in the shipped defaults.
+     * A span of time written as `30s`, `3m` or `1h30m`. A bare number is seconds.
      */
     fun durationOrNull(key: String): Duration? {
         val raw = read(key, "a duration like 30s or 3m") {
@@ -129,11 +99,8 @@ class ConfigReader internal constructor(
     // -- enums -----------------------------------------------------------------------------------
 
     /**
-     * Match a name case-insensitively.
-     *
-     * With a fallback, an unrecognised value is a [warn] and the fallback is used - the entry still
-     * works, and the admin is told their word was not understood rather than left wondering why the
-     * setting has no effect. Without one, it is a [fail].
+     * Match a name case-insensitively. With a fallback an unrecognised value is a [warn] and the
+     * fallback is used; without one it is a [fail].
      */
     fun <E : Enum<E>> enumIn(key: String, values: Array<E>, or: E?): E {
         val raw = stringOrNull(key)
@@ -165,12 +132,8 @@ class ConfigReader internal constructor(
     }
 
     /**
-     * Whether [key] holds a nested mapping rather than a scalar.
-     *
-     * For fields that legitimately accept either shape - `item: "nexo:coin"` as shorthand for the
-     * fuller `item: { material: ..., item_model: ... }`. Without this the call site has to try one
-     * and recover, and [child] and [string] both *fail* on the wrong shape by design, because
-     * everywhere else the wrong shape is an error worth reporting rather than a branch.
+     * Whether [key] holds a nested mapping rather than a scalar, for fields that accept either.
+     * [child] and [string] both fail on the wrong shape, which is right everywhere else.
      */
     fun isSection(key: String): Boolean {
         asked += key
@@ -178,19 +141,8 @@ class ConfigReader internal constructor(
     }
 
     /**
-     * Read a nested mapping of named entries, each with its own scope.
-     *
-     * The same shape as [readEach] but one level in, for a kind's `variants:` or anything else where
-     * the key is the id:
-     *
-     * ```yaml
-     * variants:
-     *   orange:    { item: "nexo:orange", weight: 10 }
-     *   pineapple: { item: "nexo:pineapple", weight: 1 }
-     * ```
-     *
-     * Entries are independent: one that [fail]s is dropped with its reason recorded and the rest
-     * still load. A single bad variant should cost you that variant, not the whole kind.
+     * Read a nested mapping of named entries, each with its own scope. Entries are independent, so
+     * one that fails is dropped with its reason recorded and the rest still load.
      */
     fun <T : Any> each(key: String, noun: String, block: ConfigReader.(id: String) -> T): List<T> {
         asked += key
@@ -213,10 +165,7 @@ class ConfigReader internal constructor(
     }
 
     /**
-     * A nested mapping, read with its own scope.
-     *
-     * The child gets its own [where] prefix and its own unknown-key check, so a typo inside
-     * `display:` is reported against `display` rather than against the whole entry.
+     * A nested mapping, read with its own scope and its own unknown-key check.
      *
      * @return null when the key is absent
      */
@@ -233,13 +182,9 @@ class ConfigReader internal constructor(
         child(key, block) ?: fail("missing '$key'")
 
     /**
-     * A list of mappings, each read with its own scope.
-     *
-     * Indices are zero-based to match how the plugins already address list entries in their edit
-     * commands - `/ambience layer remove 0` names the same thing this message does.
-     *
-     * An element that is not a mapping is skipped with a warning; an element that [fail]s takes the
-     * whole entry down, which is the "strict within one" half of the contract.
+     * A list of mappings, each read with its own scope. Indices are zero-based to match how the
+     * plugins address list entries elsewhere. An element that is not a mapping is skipped with a
+     * warning; one that fails takes the whole entry down.
      */
     fun <T> objects(key: String, noun: String, element: ConfigReader.(index: Int) -> T): List<T> {
         asked += key
@@ -273,14 +218,8 @@ class ConfigReader internal constructor(
 
     /**
      * Name every key nobody asked for, with the nearest recognised one where there is a plausible
-     * candidate.
-     *
-     * A misspelled key is the worst kind of config error precisely because nothing goes wrong: the
-     * file reads as though it configures something and the plugin quietly uses the default.
-     *
-     * Only ever called on a block that ran to completion. On a [fail] the block stopped early, so
-     * the keys it had not reached yet would all look unknown - a wall of nonsense on top of the real
-     * error.
+     * candidate. Only called on a block that ran to completion, since a [fail] stops early and the
+     * keys it never reached would all look unknown.
      */
     internal fun reportUnknown() {
         for (key in node.keys - asked) {

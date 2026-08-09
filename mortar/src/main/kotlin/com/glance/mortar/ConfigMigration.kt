@@ -10,23 +10,9 @@ import java.nio.charset.StandardCharsets
 /**
  * Brings an existing config file up to date with the one shipped in the jar.
  *
- * `saveDefaultConfig()` writes the file once and never touches it again, so every option added
- * after a server first installed the plugin is invisible to it - the plugin runs on code defaults
- * while the admin reads a file that does not mention them. That is silent, and it already caught us
- * once on our own test server.
- *
- * The obvious fix, `copyDefaults(true)` plus `saveConfig()`, would merge the missing keys but flatten
- * the file - and these configs' comments *are* their documentation, so a new block arriving with no
- * explanation is barely better than it not arriving at all.
- *
- * So instead: keep the shipped file verbatim, comments and ordering intact, and re-apply whatever
- * values the admin had set. New options arrive fully documented.
- *
- * ⚠️ The trade: the file is re-ordered to match the default, and any comments the admin added
- * themselves are lost. Hence the backup, every time.
- *
- * Lifted from Parcel, which is the only one of these plugins that had it. Motif and Cairn shipped
- * without it and still carry the bug - which is most of the argument for this library existing.
+ * Writes the shipped file verbatim then re-applies the admin's values, so options added since they
+ * installed arrive with their comments. The file is re-ordered to match the default and any comments
+ * they added themselves are lost, hence the backup.
  */
 object ConfigMigration {
 
